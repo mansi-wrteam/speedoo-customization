@@ -1,20 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import { deductUserBalance } from "@/redux/slices/userSlice";
 import { installmentRemaining } from "@/utils/credit";
+import type { AxiosError } from "axios";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WalletBalanceModal from "@/components/profiledashboard/wallet/WalletBalanceModal";
 import RedeemCouponModal from "@/components/profiledashboard/coupon/RedeemCouponModal";
 import type { AppDispatch } from "@/redux/hooks";
 import type { RootState } from "@/types/state";
-import type { Installment } from "@/types/models";
+import type { ApiResponse } from "@/types/api";
+import type { MonthlyInstallment } from "@/types/models";
 import { useMoney } from "./useMoney";
 
 export interface CreditPayModalProps {
-  installment: Installment | null;
+  installment: MonthlyInstallment | null;
   onClose: () => void;
   onPaid: () => void;
 }
@@ -28,7 +30,11 @@ const CreditPayModal = ({ installment, onClose, onPaid }: CreditPayModalProps) =
   const [recharge, setRecharge] = useState(false);
   const [redeem, setRedeem] = useState(false);
 
-  const remaining = installment ? installmentRemaining(installment.amount, installment.paid_amount) : 0;
+  const keyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  const remaining = installment
+    ? Number(installment.remaining ?? installmentRemaining(installment.amount, installment.paid_amount))
+    : 0;
 
   useEffect(() => {
     setAmount(installment ? String(remaining) : "");
@@ -43,22 +49,38 @@ const CreditPayModal = ({ installment, onClose, onPaid }: CreditPayModalProps) =
       toast.error(t("credit_invalid_amount"));
       return;
     }
+    const signature = `${installment.order_id}-${installment.installment_no}-${value}`;
+    if (keyRef.current?.signature !== signature) {
+      keyRef.current = { signature, key: crypto.randomUUID() };
+    }
     setPaying(true);
     try {
       const response = await api.payInstallmentWithWallet({
-        installmentId: installment.id,
+        orderId: installment.order_id,
+        installmentNo: installment.installment_no,
         amount: value < remaining ? value : undefined,
+        idempotencyKey: keyRef.current.key,
       });
       if (response.status == 1) {
+        keyRef.current = null;
         toast.success(response.message);
         dispatch(deductUserBalance({ data: Number(response.data.payment.amount) }));
         onPaid();
         onClose();
       } else {
         toast.error(response.message);
+        if (response.code === "installment_already_paid" || response.code === "installment_not_found") {
+          keyRef.current = null;
+          onPaid();
+          onClose();
+        } else if (response.code === "idempotency_key_reused") {
+          keyRef.current = null;
+        }
       }
     } catch (error) {
       console.log("Error", error);
+      const failure = error as AxiosError<Partial<ApiResponse>>;
+      toast.error(failure.response?.data?.message || t("something_went_wrong"));
     } finally {
       setPaying(false);
     }

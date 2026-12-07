@@ -29,10 +29,13 @@ export const settingReducer = createSlice({
         setRealtimeSetting: (state, action: PayloadAction<DataPayload<RealtimeSettings | null>>) => {
             state.realtime = action.payload.data;
         },
+        setCreditEnabled: (state, action: PayloadAction<DataPayload<boolean>>) => {
+            if (state.setting) state.setting.credit_enabled = action.payload.data;
+        },
         setIsPopupSeen: (state, action: PayloadAction<DataPayload<boolean>>) => {
             state.isPopupSeen = action.payload.data;
         }
     }
 });
-export const { setSetting, setPaymentSetting, setRealtimeSetting, setIsPopupSeen } = settingReducer.actions;
+export const { setSetting, setPaymentSetting, setRealtimeSetting, setIsPopupSeen, setCreditEnabled } = settingReducer.actions;
 export default settingReducer.reducer;

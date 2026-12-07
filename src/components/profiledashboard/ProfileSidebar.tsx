@@ -19,6 +19,7 @@ import { formatDate } from "@/utils/helperFunction";
 import { ArrowRight } from "lucide-react";
 import { toast } from "react-toastify";
 import type { RootState } from "@/types/state";
+import { useCreditEnabled } from "@/utils/useCreditEnabled";
 
 export interface ProfileSidebarProps {
   setSelectedTab: React.Dispatch<React.SetStateAction<string>>;
@@ -31,6 +32,7 @@ const ProfileSidebar = ({ setSelectedTab, selectedTab }: ProfileSidebarProps) =>
   const user = useSelector((state: RootState) => state.User.user);
   const authType = useSelector((state: RootState) => state.User.authType);
   const setting = useSelector((state: RootState) => state?.Setting?.setting);
+  const creditEnabled = useCreditEnabled();
 
   const [addWalletModal, setAddWalletModal] = useState(false);
   const [redeemCouponModal, setRedeemCouponModal] = useState(false);
@@ -460,7 +462,7 @@ const ProfileSidebar = ({ setSelectedTab, selectedTab }: ProfileSidebarProps) =>
                   onClick={() => handleTabChange("wallet-credit")}
                 >
                   <span className="ml-12 md:ml-[0] lg:ml-12">
-                    {t("wallet_and_credit")}
+                    {creditEnabled ? t("wallet_and_credit") : t("wallet")}
                   </span>
                 </li>
               </LocalizedLink>

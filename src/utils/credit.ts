@@ -8,6 +8,9 @@ export const INSTALLMENT_STATUS_BADGE: Record<InstallmentStatus, string> = {
   cancelled: "bg-gray-100 text-gray-700",
 };
 
+/** `code` of the error when the admin has switched credit off for the module. */
+export const CREDIT_NOT_AVAILABLE_CODE = "credit_not_available_for_module";
+
 const BLOCKED_REASON_KEYS: readonly string[] = [
   "credit_account_not_found",
   "credit_account_suspended",

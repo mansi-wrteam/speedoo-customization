@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
-import { setPaymentSetting, setRealtimeSetting, setSetting } from "@/redux/slices/settingSlice";
+import { setCreditEnabled, setPaymentSetting, setRealtimeSetting, setSetting } from "@/redux/slices/settingSlice";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { applyTheme } from "@/utils/applyTheme";
 import { useSelector, useDispatch } from "react-redux";
@@ -385,6 +385,19 @@ const Layout = ({ children }: LayoutProps) => {
       );
     }
   };
+
+  const creditModuleRef = useRef(activeModuleId);
+  useEffect(() => {
+    if (creditModuleRef.current === activeModuleId) return;
+    creditModuleRef.current = activeModuleId;
+    api
+      .getSetting()
+      .then((res) => {
+        const next: AppSettings = JSON.parse(atob(res.data));
+        dispatch(setCreditEnabled({ data: next?.credit_enabled !== false }));
+      })
+      .catch((error) => console.log("Error", error));
+  }, [activeModuleId, dispatch]);
 
   const fetchSetting = async () => {
     setLoading(true);

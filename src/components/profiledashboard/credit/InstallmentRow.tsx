@@ -2,20 +2,20 @@ import React from "react";
 import { t } from "@/utils/translation";
 import { formatDate } from "@/utils/helperFunction";
 import { INSTALLMENT_STATUS_BADGE, installmentRemaining } from "@/utils/credit";
-import type { Installment } from "@/types/models";
+import type { MonthlyInstallment } from "@/types/models";
 import { useMoney } from "./useMoney";
 
 export interface InstallmentRowProps {
-  item: Installment;
+  item: MonthlyInstallment;
   /** Omit to hide the "Pay now" button. */
-  onPay?: (item: Installment) => void;
+  onPay?: (item: MonthlyInstallment) => void;
   /** Omit to render the order number as plain text. */
-  onViewOrder?: (orderId: Installment["order_id"]) => void;
+  onViewOrder?: (orderId: MonthlyInstallment["order_id"]) => void;
 }
 
 const InstallmentRow = ({ item, onPay, onViewOrder }: InstallmentRowProps) => {
   const money = useMoney();
-  const remaining = installmentRemaining(item.amount, item.paid_amount);
+  const remaining = Number(item.remaining ?? installmentRemaining(item.amount, item.paid_amount));
   const canPay = onPay && (item.status === "pending" || item.status === "partial" || item.status === "overdue");
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">

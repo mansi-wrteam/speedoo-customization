@@ -1,12 +1,9 @@
 import React, { useState } from "react";
 import { t } from "@/utils/translation";
-import CreditLedger from "../credit/CreditLedger";
-import CreditPayments from "../credit/CreditPayments";
 import ActivityList from "./ActivityList";
-import WalletTransactions from "./WalletTransactions";
+import type { CustomerActivityType } from "@/types/models";
 
-type Source = "wallet" | "credit" | "repayments";
-type Filter = "all" | Source;
+type Filter = CustomerActivityType;
 
 export interface WalletCreditHistoryProps {
   /** Credit lists are only shown to users with an approved credit account. */
@@ -22,17 +19,7 @@ const WalletCreditHistory = ({ showCredit }: WalletCreditHistoryProps) => {
     ...(showCredit
       ? [
           { id: "credit" as const, label: t("credit") },
-          { id: "repayments" as const, label: t("credit_payments") },
-        ]
-      : []),
-  ];
-
-  const sections: { id: Source; title: string; list: (limit?: number) => React.ReactNode }[] = [
-    { id: "wallet", title: t("wallet_history"), list: (limit) => <WalletTransactions limit={limit} /> },
-    ...(showCredit
-      ? [
-          { id: "credit" as const, title: t("credit_ledger"), list: (limit?: number) => <CreditLedger limit={limit} /> },
-          { id: "repayments" as const, title: t("credit_payments"), list: (limit?: number) => <CreditPayments limit={limit} /> },
+          { id: "repayment" as const, label: t("credit_payments") },
         ]
       : []),
   ];
@@ -59,11 +46,7 @@ const WalletCreditHistory = ({ showCredit }: WalletCreditHistoryProps) => {
         </div>
       )}
 
-      {filter === "all" && showCredit ? (
-        <ActivityList />
-      ) : (
-        (sections.find((section) => section.id === (filter === "all" ? "wallet" : filter)) ?? sections[0]).list()
-      )}
+      <ActivityList type={showCredit ? filter : "wallet"} />
     </div>
   );
 };

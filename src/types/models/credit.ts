@@ -41,6 +41,8 @@ export interface CreditApplication {
 
 /** `data` of `GET credit/status`. */
 export interface CreditStatusData {
+  /** Admin switch for the module in `X-Module-Id`; `false` stops new credit purchases only. */
+  credit_enabled: boolean;
   credit_status: CreditStatus;
   /** `null` until approved. */
   account: Nullable<CreditAccount>;
@@ -125,6 +127,27 @@ export interface Installment {
   payments?: CreditPayment[];
 }
 
+export interface MonthlyInstallmentSeller {
+  seller_id: Id;
+  seller_name: Nullable<string>;
+  installment_id: Id;
+  amount: Numeric;
+  paid_amount: Numeric;
+  status: InstallmentStatus;
+}
+
+/** One order's installment for a month, as returned with `group=order`. It has no `id`: it is keyed by `order_id` + `installment_no`. */
+export interface MonthlyInstallment {
+  order_id: Id;
+  installment_no: number;
+  due_date: DateString;
+  amount: Numeric;
+  paid_amount: Numeric;
+  remaining: Numeric;
+  status: InstallmentStatus;
+  sellers: MonthlyInstallmentSeller[];
+}
+
 /** One seller's schedule in `GET credit/order` (`data.credit_orders[]`). */
 export interface CreditOrder {
   credit_order_id: Id;
@@ -158,13 +181,26 @@ export interface CreditDashboardData {
   unpaid_installments: number;
   overdue_installments: number;
   overdue_amount: Numeric;
-  next_due: Nullable<Installment>;
-  upcoming: Installment[];
+  next_due: Nullable<MonthlyInstallment>;
+  upcoming: MonthlyInstallment[];
 }
 
 /** `data` of `POST credit/pay_wallet`. */
+export interface CreditWalletPayment {
+  order_id: Id;
+  installment_no: number;
+  amount: Numeric;
+  method: CreditPaymentMethod;
+  status: CreditPaymentStatus;
+  receipt_no: Nullable<string>;
+  group_no: Nullable<string>;
+  /** Set only when a single installment was paid. */
+  installment_id: Nullable<Id>;
+  payments: { installment_id: Id; amount: Numeric }[];
+}
+
 export interface CreditPayWalletData {
-  payment: CreditPayment;
+  payment: CreditWalletPayment;
   wallet_balance: Numeric;
   outstanding_amount: Numeric;
   available_credit: Numeric;
@@ -182,12 +218,15 @@ export interface CreditLedgerEntry {
   created_at: DateString;
 }
 
+export type CustomerActivityType = "all" | "wallet" | "credit" | "repayment";
+
 export interface CustomerActivity {
   id: string;
-  type: string;
+  type: Exclude<CustomerActivityType, "all">;
   title: string;
+  /** Always positive or 0. */
   amount: Numeric;
-  direction: "in" | "out";
+  direction: "in" | "out" | "none";
   order_id: Nullable<Id>;
   created_at: DateString;
 }

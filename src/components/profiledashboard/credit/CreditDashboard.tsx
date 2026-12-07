@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
-import type { CreditDashboardData, Installment } from "@/types/models";
+import type { CreditDashboardData, MonthlyInstallment } from "@/types/models";
 import InstallmentRow from "./InstallmentRow";
 
 const Count = ({ label, value, danger }: { label: string; value: number; danger?: boolean }) => (
@@ -16,7 +16,7 @@ const Count = ({ label, value, danger }: { label: string; value: number; danger?
 
 export interface CreditDashboardProps {
   /** Omit to hide the "Pay now" buttons. */
-  onPay?: (item: Installment) => void;
+  onPay?: (item: MonthlyInstallment) => void;
   onSeeAll?: () => void;
 }
 
@@ -60,8 +60,10 @@ const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
     );
   }
 
-  const upcoming = [data.next_due, ...data.upcoming.filter((item) => item.id !== data.next_due?.id)].filter(
-    (item): item is Installment => !!item
+  const sameMonth = (a: MonthlyInstallment, b: MonthlyInstallment | null) =>
+    !!b && String(a.order_id) === String(b.order_id) && a.installment_no === b.installment_no;
+  const upcoming = [data.next_due, ...data.upcoming.filter((item) => !sameMonth(item, data.next_due))].filter(
+    (item): item is MonthlyInstallment => !!item
   );
 
   return (
@@ -83,7 +85,9 @@ const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
           )}
         </div>
         {upcoming.length > 0 ? (
-          upcoming.map((item) => <InstallmentRow key={item.id} item={item} onPay={onPay} />)
+          upcoming.map((item) => (
+            <InstallmentRow key={`${item.order_id}-${item.installment_no}`} item={item} onPay={onPay} />
+          ))
         ) : (
           <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_upcoming")}</p>
         )}

@@ -32,6 +32,7 @@ import type {
   CouponRedeemData,
   CreditDashboardData,
   CustomerActivity,
+  CustomerActivityType,
   CreditLedgerEntry,
   CreditOrderDetailData,
   CreditPayment,
@@ -42,7 +43,7 @@ import type {
   CustomField,
   Faq,
   InitiateTransactionData,
-  Installment,
+  MonthlyInstallment,
   InstallmentStatus,
   Language,
   LanguageListItem,
@@ -627,7 +628,7 @@ export const getSetting = async (): Promise<SettingsResponse> => {
   const params = {
     is_web_setting: 1,
   };
-  const response = await api.get<SettingsResponse>(apiEndPoints.getSettings, { params });
+  const response = await api.get<SettingsResponse>(apiEndPoints.getSettings, { params, headers: moduleHeader() });
   return response.data;
 };
 
@@ -1784,7 +1785,7 @@ export const updateMailSettings = async ({
 
 // Credit & installments
 export const getCreditStatus = async (): Promise<ApiResponse<CreditStatusData>> => {
-  const response = await api.get<ApiResponse<CreditStatusData>>(apiEndPoints.creditStatus);
+  const response = await api.get<ApiResponse<CreditStatusData>>(apiEndPoints.creditStatus, { headers: moduleHeader() });
   return response.data;
 };
 
@@ -1806,7 +1807,7 @@ export const applyForCredit = async ({
   if (requestedLimit !== undefined && requestedLimit !== "") {
     formData.append("requested_limit", requestedLimit);
   }
-  const response = await api.post<ApiResponse<{ application_id: Id }>>(apiEndPoints.creditApply, formData);
+  const response = await api.post<ApiResponse<{ application_id: Id }>>(apiEndPoints.creditApply, formData, { headers: moduleHeader() });
   return response.data;
 };
 
@@ -1824,7 +1825,7 @@ export const getCreditPlans = async ({
   const params: Record<string, string | number> = {};
   if (productIds?.length) params.product_ids = productIds.join(",");
   if (amount !== undefined) params.amount = amount;
-  const response = await api.get<ApiResponse<CreditPlansData>>(apiEndPoints.creditPlans, { params });
+  const response = await api.get<ApiResponse<CreditPlansData>>(apiEndPoints.creditPlans, { params, headers: moduleHeader() });
   return response.data;
 };
 
@@ -1844,12 +1845,15 @@ export const getCreditQuote = async ({
   formData.append("installment_plan_id", installmentPlanId);
   formData.append("amount", amount);
   if (productIds?.length) formData.append("product_ids", productIds.join(","));
-  const response = await api.post<ApiResponse<CreditQuoteData>>(apiEndPoints.creditQuote, formData);
+  const response = await api.post<ApiResponse<CreditQuoteData>>(apiEndPoints.creditQuote, formData, { headers: moduleHeader() });
   return response.data;
 };
 
 export const getCreditDashboard = async (): Promise<ApiResponse<CreditDashboardData>> => {
-  const response = await api.get<ApiResponse<CreditDashboardData>>(apiEndPoints.creditDashboard);
+  const response = await api.get<ApiResponse<CreditDashboardData>>(apiEndPoints.creditDashboard, {
+    params: { group: "order" },
+    headers: moduleHeader(),
+  });
   return response.data;
 };
 
@@ -1865,35 +1869,44 @@ export const getCreditInstallments = async ({
   orderId,
   page = 1,
   limit = 20,
-}: GetCreditInstallmentsParams = {}): Promise<ApiResponse<Installment[]>> => {
-  const params: Record<string, string | number> = { page, limit };
+}: GetCreditInstallmentsParams = {}): Promise<ApiResponse<MonthlyInstallment[]>> => {
+  const params: Record<string, string | number> = { group: "order", page, limit };
   if (status) params.status = status;
   if (orderId) params.order_id = orderId;
-  const response = await api.get<ApiResponse<Installment[]>>(apiEndPoints.creditInstallments, { params });
+  const response = await api.get<ApiResponse<MonthlyInstallment[]>>(apiEndPoints.creditInstallments, { params, headers: moduleHeader() });
   return response.data;
 };
 
 export const getCreditOrder = async ({ orderId }: OrderIdParams): Promise<ApiResponse<CreditOrderDetailData>> => {
   const response = await api.get<ApiResponse<CreditOrderDetailData>>(apiEndPoints.creditOrder, {
     params: { order_id: orderId },
+    headers: moduleHeader(),
   });
   return response.data;
 };
 
 export interface PayInstallmentWalletParams {
-  installmentId: Id;
-  /** Omit to pay the full remaining amount of the installment. */
+  orderId: Id;
+  installmentNo: number;
+  /** Omit to pay everything still open for the month. */
   amount?: Numeric;
+  /** New for each payment; reuse it when retrying the same one. */
+  idempotencyKey: string;
 }
 
 export const payInstallmentWithWallet = async ({
-  installmentId,
+  orderId,
+  installmentNo,
   amount,
+  idempotencyKey,
 }: PayInstallmentWalletParams): Promise<ApiResponse<CreditPayWalletData>> => {
   const formData: LooseFormData = new FormData();
-  formData.append("installment_id", installmentId);
+  formData.append("order_id", orderId);
+  formData.append("installment_no", installmentNo);
   if (amount !== undefined && amount !== "") formData.append("amount", amount);
-  const response = await api.post<ApiResponse<CreditPayWalletData>>(apiEndPoints.creditPayWallet, formData);
+  const response = await api.post<ApiResponse<CreditPayWalletData>>(apiEndPoints.creditPayWallet, formData, {
+    headers: { ...moduleHeader(), "Idempotency-Key": idempotencyKey },
+  });
   return response.data;
 };
 
@@ -1908,16 +1921,23 @@ export const getCreditLedger = async ({
 }: CreditListParams = {}): Promise<ApiResponse<CreditLedgerEntry[]>> => {
   const response = await api.get<ApiResponse<CreditLedgerEntry[]>>(apiEndPoints.creditLedger, {
     params: { page, limit },
+    headers: moduleHeader(),
   });
   return response.data;
 };
 
+export interface CustomerActivityParams extends CreditListParams {
+  type?: CustomerActivityType;
+}
+
 export const getCustomerActivity = async ({
+  type = "all",
   page = 1,
   limit = 20,
-}: CreditListParams = {}): Promise<ApiResponse<CustomerActivity[]>> => {
+}: CustomerActivityParams = {}): Promise<ApiResponse<CustomerActivity[]>> => {
   const response = await api.get<ApiResponse<CustomerActivity[]>>(apiEndPoints.customerActivity, {
-    params: { type: "all", page, limit },
+    params: { type, page, limit },
+    headers: moduleHeader(),
   });
   return response.data;
 };
@@ -1928,6 +1948,7 @@ export const getCreditPayments = async ({
 }: CreditListParams = {}): Promise<ApiResponse<CreditPayment[]>> => {
   const response = await api.get<ApiResponse<CreditPayment[]>>(apiEndPoints.creditPayments, {
     params: { page, limit },
+    headers: moduleHeader(),
   });
   return response.data;
 };

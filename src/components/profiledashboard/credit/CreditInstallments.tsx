@@ -3,7 +3,7 @@ import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { Id } from "@/types/common";
-import type { Installment, InstallmentStatus } from "@/types/models";
+import type { InstallmentStatus, MonthlyInstallment } from "@/types/models";
 import InstallmentRow from "./InstallmentRow";
 import CreditOrderSchedule from "./CreditOrderSchedule";
 
@@ -20,13 +20,13 @@ const PAGE_SIZE = 10;
 
 export interface CreditInstallmentsProps {
   initialOrderId?: Id;
-  onPay?: (item: Installment) => void;
+  onPay?: (item: MonthlyInstallment) => void;
 }
 
 const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) => {
   const [filter, setFilter] = useState<Filter>("all");
   const [orderId, setOrderId] = useState<Id | null>(initialOrderId ?? null);
-  const [items, setItems] = useState<Installment[]>([]);
+  const [items, setItems] = useState<MonthlyInstallment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -44,7 +44,11 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
         limit: PAGE_SIZE,
       });
       if (response.status == 1) {
-        setItems((prev) => (nextPage === 1 ? response.data : [...prev, ...response.data]));
+        setItems((prev) => {
+          if (nextPage === 1) return response.data;
+          const seen = new Set(prev.map((item) => `${item.order_id}-${item.installment_no}`));
+          return [...prev, ...response.data.filter((item) => !seen.has(`${item.order_id}-${item.installment_no}`))];
+        });
         setTotal(response.total ?? 0);
         setPage(nextPage);
       } else {
@@ -101,9 +105,14 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
       ) : (
         <>
           {items.map((item) => (
-            <InstallmentRow key={item.id} item={item} onPay={onPay} onViewOrder={setOrderId} />
+            <InstallmentRow
+              key={`${item.order_id}-${item.installment_no}`}
+              item={item}
+              onPay={onPay}
+              onViewOrder={setOrderId}
+            />
           ))}
-          {total > items.length && (
+          {page * PAGE_SIZE < total && (
             <div className="flex justify-center">
               <button
                 type="button"

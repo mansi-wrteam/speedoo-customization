@@ -110,6 +110,8 @@ export interface AppSettings {
   /** Nominatim-compatible base URL for OSM geocoding. Not sent yet — `OSM_DEFAULT_GEOCODER_URL` stands in. */
   map_geocoder_url?: Nullable<string>;
   default_city?: Nullable<DefaultCity>;
+  /** Credit & installments switch for the module in `X-Module-Id`. */
+  credit_enabled?: boolean;
   /** Ids of the signed-in user's wishlisted products (seeds the Favorite slice). */
   favorite_product_ids?: Id[];
 

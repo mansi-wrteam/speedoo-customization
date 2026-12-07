@@ -4,19 +4,20 @@ import * as api from "@/api/apiRoutes";
 import { formatDate } from "@/utils/helperFunction";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { Id } from "@/types/common";
-import type { CreditOrderDetailData, Installment } from "@/types/models";
+import type { CreditOrderDetailData, MonthlyInstallment } from "@/types/models";
 import InstallmentRow from "./InstallmentRow";
 import { useMoney } from "./useMoney";
 
 export interface CreditOrderScheduleProps {
   orderId: Id;
   onBack?: () => void;
-  onPay?: (item: Installment) => void;
+  onPay?: (item: MonthlyInstallment) => void;
 }
 
 const CreditOrderSchedule = ({ orderId, onBack, onPay }: CreditOrderScheduleProps) => {
   const money = useMoney();
   const [detail, setDetail] = useState<CreditOrderDetailData | null>(null);
+  const [months, setMonths] = useState<MonthlyInstallment[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -26,10 +27,14 @@ const CreditOrderSchedule = ({ orderId, onBack, onPay }: CreditOrderScheduleProp
       setLoading(true);
       setFailed(false);
       try {
-        const response = await api.getCreditOrder({ orderId });
+        const [response, monthly] = await Promise.all([
+          api.getCreditOrder({ orderId }),
+          api.getCreditInstallments({ orderId, limit: 100 }),
+        ]);
         if (cancelled) return;
-        if (response.status == 1 && Array.isArray(response.data?.credit_orders)) {
+        if (response.status == 1 && Array.isArray(response.data?.credit_orders) && monthly.status == 1) {
           setDetail(response.data);
+          setMonths(monthly.data);
         } else {
           setFailed(true);
         }
@@ -86,12 +91,15 @@ const CreditOrderSchedule = ({ orderId, onBack, onPay }: CreditOrderScheduleProp
                     {t(`credit_order_${order.status}`)}
                   </span>
                 </div>
-                {order.installments.map((item) => (
-                  <InstallmentRow key={item.id} item={{ ...item, order_id: detail.order_id }} onPay={onPay} />
-                ))}
               </div>
             );
           })}
+
+          <div className="flex flex-col gap-2">
+            {months.map((item) => (
+              <InstallmentRow key={`${item.order_id}-${item.installment_no}`} item={item} onPay={onPay} />
+            ))}
+          </div>
 
           {detail.payments.length > 0 && (
             <div className="flex flex-col gap-1">

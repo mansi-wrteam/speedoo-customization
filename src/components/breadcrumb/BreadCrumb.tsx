@@ -4,6 +4,7 @@ import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { LocalizedLink } from "@/utils/localizedNav";
 import { isRtl } from "@/lib/utils";
 import { t } from "@/utils/translation";
+import { useCreditEnabled } from "@/utils/useCreditEnabled";
 
 const notFoundRoute = ["/order-detail"];
 
@@ -18,6 +19,7 @@ interface Crumb {
 }
 
 const BreadCrumb = ({ title }: BreadCrumbProps) => {
+  const walletTitle = useCreditEnabled() ? t("wallet_and_credit") : t("wallet");
   const rtl = isRtl();
   const router = useLocalizedRouter();
   const [breadcrumbs, setBreadcrumbs] = useState<Crumb[]>([]);
@@ -165,7 +167,7 @@ const BreadCrumb = ({ title }: BreadCrumbProps) => {
       return t("order_history");
     }
     if (breadcrumbs[1]?.label === "wallethistory" || breadcrumbs[1]?.label === "wallet-credit") {
-      return t("wallet_and_credit");
+      return walletTitle;
     }
 
     if (breadcrumbs[1]?.label === "requested-products") {
@@ -227,8 +229,8 @@ const BreadCrumb = ({ title }: BreadCrumbProps) => {
     const map: Record<string, string> = {
       activeorders: t("active_orders"),
       orderhistory: t("order_history"),
-      wallethistory: t("wallet_and_credit"),
-      "wallet-credit": t("wallet_and_credit"),
+      wallethistory: walletTitle,
+      "wallet-credit": walletTitle,
       "about-us": t("about_us"),
       "contact-us": t("contact_us"),
       categories: t("categories"),

@@ -21,6 +21,7 @@ import UnavailableItemsCard from "../cart-checkout/UnavailableItemsCard";
 import BillDetailsCard from "../cart-checkout/BillDetailsCard";
 import PaymentAccordion from "../cart-checkout/PaymentAccordion";
 import CreditPaymentOption, { type CreditQuoteState } from "../cart-checkout/CreditPaymentOption";
+import { CREDIT_NOT_AVAILABLE_CODE } from "@/utils/credit";
 import PreferredDeliveryModal from "../cart-checkout/PreferredDeliveryModal";
 import CouponModal from "../cart-checkout/CouponModal";
 import QuickDeliveryCard from "../quick-delivery/QuickDeliveryCard";
@@ -179,6 +180,7 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
   const [toppedUp, setToppedUp] = useState(false);
   const [creditPlanId, setCreditPlanId] = useState<Id | null>(null);
   const [creditQuote, setCreditQuote] = useState<CreditQuoteState>({ quote: null, loading: false });
+  const [creditRefreshKey, setCreditRefreshKey] = useState(0);
 
   const [placing, setPlacing] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -741,6 +743,11 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
     dispatch(setPaymentMethod({ data: method }));
   };
 
+  const handleCreditUnavailable = () => {
+    dispatch(setPaymentMethod({ data: null }));
+    setCreditRefreshKey((key) => key + 1);
+  };
+
   useEffect(() => {
     if (checkout?.selectedPaymentMethod !== "Credit") {
       setCreditPlanId(null);
@@ -894,6 +901,7 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
       setPlacing(false);
       if (response?.status != 1) {
         toast.error(response?.message);
+        if (response?.code === CREDIT_NOT_AVAILABLE_CODE) handleCreditUnavailable();
         return;
       }
       dispatch(setOrderNote({ data: "" }));
@@ -1559,13 +1567,14 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
                 onSelectMethod={selectPaymentMethod}
                 creditOption={
                   <CreditPaymentOption
-                    productIds={rows.map((row) => row.product_id)}
                     amount={orderTotal}
                     selected={isCreditSelected}
                     onSelect={() => selectPaymentMethod("Credit")}
                     planId={creditPlanId}
                     onPlanChange={setCreditPlanId}
                     onQuoteChange={setCreditQuote}
+                    refreshKey={creditRefreshKey}
+                    onUnavailable={handleCreditUnavailable}
                   />
                 }
                 codAllowed={codAllowed}

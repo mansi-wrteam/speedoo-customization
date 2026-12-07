@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { MdCreditCard } from "react-icons/md";
 import { KigenRadio } from "@/components/common/KigenControls";
 import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import { formatDate } from "@/utils/helperFunction";
-import { blockedReasonKey } from "@/utils/credit";
+import { blockedReasonKey, CREDIT_NOT_AVAILABLE_CODE } from "@/utils/credit";
+import { toast } from "react-toastify";
 import { useMoney } from "@/components/profiledashboard/credit/useMoney";
 import type { Id } from "@/types/common";
 import type { CreditPlansData, CreditQuoteData } from "@/types/models";
@@ -15,8 +16,6 @@ export interface CreditQuoteState {
 }
 
 export interface CreditPaymentOptionProps {
-  /** Product ids of the cart; a plan is offered only when it covers all of them. */
-  productIds: Id[];
   /** Checkout final total incl. delivery and charges. */
   amount: number;
   selected: boolean;
@@ -24,27 +23,32 @@ export interface CreditPaymentOptionProps {
   planId: Id | null;
   onPlanChange: (planId: Id | null) => void;
   onQuoteChange: (state: CreditQuoteState) => void;
+  /** Change to reload the plans. */
+  refreshKey?: number;
+  /** Credit was switched off for the module while the customer was at checkout. */
+  onUnavailable?: () => void;
 }
 
 const CreditPaymentOption = ({
-  productIds,
   amount,
   selected,
   onSelect,
   planId,
   onPlanChange,
   onQuoteChange,
+  refreshKey = 0,
+  onUnavailable,
 }: CreditPaymentOptionProps) => {
   const money = useMoney();
   const [data, setData] = useState<CreditPlansData | null>(null);
   const [quote, setQuote] = useState<CreditQuoteData | null>(null);
-  const productKey = useMemo(() => [...new Set(productIds.map(String))].sort().join(","), [productIds]);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!productKey || !(amount > 0)) return;
+    if (!(amount > 0)) return;
     let cancelled = false;
     api
-      .getCreditPlans({ productIds: productKey.split(","), amount })
+      .getCreditPlans({ amount })
       .then((response) => {
         if (cancelled) return;
         setData(response.status == 1 ? response.data : null);
@@ -56,20 +60,28 @@ const CreditPaymentOption = ({
     return () => {
       cancelled = true;
     };
-  }, [productKey, amount]);
+  }, [amount, refreshKey]);
 
   useEffect(() => {
     if (!selected || planId == null || !(amount > 0)) {
       setQuote(null);
+      setQuoteError(null);
       onQuoteChange({ quote: null, loading: false });
       return;
     }
     let cancelled = false;
+    setQuoteError(null);
     onQuoteChange({ quote: null, loading: true });
     api
-      .getCreditQuote({ installmentPlanId: planId, amount, productIds: productKey.split(",") })
+      .getCreditQuote({ installmentPlanId: planId, amount })
       .then((response) => {
         if (cancelled) return;
+        if (response.status != 1 && response.code === CREDIT_NOT_AVAILABLE_CODE) {
+          toast.error(response.message);
+          onUnavailable?.();
+        } else if (response.status != 1) {
+          setQuoteError(response.message || t("credit_purchase_blocked"));
+        }
         const next = response.status == 1 ? response.data : null;
         setQuote(next);
         onQuoteChange({ quote: next, loading: false });
@@ -84,7 +96,7 @@ const CreditPaymentOption = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, planId, amount, productKey]);
+  }, [selected, planId, amount]);
 
   // A plan that stops covering the cart (items changed) must not stay selected.
   useEffect(() => {
@@ -153,6 +165,12 @@ const CreditPaymentOption = ({
               </span>
             </label>
           ))}
+
+          {quoteError && (
+            <p className="rounded-lg bg-[var(--surface-subtle)] p-2 text-[12px] font-semibold text-[var(--status-error-default)]">
+              {quoteError}
+            </p>
+          )}
 
           {quote && (
             <div className="flex flex-col gap-1 rounded-lg bg-[var(--surface-subtle)] p-2 text-[12px]">
