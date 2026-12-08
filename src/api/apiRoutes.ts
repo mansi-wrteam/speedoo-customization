@@ -1851,7 +1851,7 @@ export const getCreditQuote = async ({
 
 export const getCreditDashboard = async (): Promise<ApiResponse<CreditDashboardData>> => {
   const response = await api.get<ApiResponse<CreditDashboardData>>(apiEndPoints.creditDashboard, {
-    params: { group: "order" },
+    params: { group: "order", per_order: 1 },
     headers: moduleHeader(),
   });
   return response.data;
@@ -1860,6 +1860,8 @@ export const getCreditDashboard = async (): Promise<ApiResponse<CreditDashboardD
 export interface GetCreditInstallmentsParams {
   status?: InstallmentStatus | "upcoming";
   orderId?: Id;
+  /** One card per order (upcoming/overdue only); ignored by the backend for other statuses. */
+  perOrder?: boolean;
   page?: number;
   limit?: number;
 }
@@ -1867,12 +1869,14 @@ export interface GetCreditInstallmentsParams {
 export const getCreditInstallments = async ({
   status,
   orderId,
+  perOrder,
   page = 1,
   limit = 20,
 }: GetCreditInstallmentsParams = {}): Promise<ApiResponse<MonthlyInstallment[]>> => {
   const params: Record<string, string | number> = { group: "order", page, limit };
   if (status) params.status = status;
   if (orderId) params.order_id = orderId;
+  if (perOrder) params.per_order = 1;
   const response = await api.get<ApiResponse<MonthlyInstallment[]>>(apiEndPoints.creditInstallments, { params, headers: moduleHeader() });
   return response.data;
 };

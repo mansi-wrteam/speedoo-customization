@@ -5,11 +5,10 @@ import { useAppSelector } from "@/redux/hooks";
 import { blockedReasonKey } from "@/utils/credit";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
-import type { CreditStatusData, MonthlyInstallment } from "@/types/models";
+import type { CreditStatusData } from "@/types/models";
 import CreditApplication from "../credit/CreditApplication";
 import CreditDashboard from "../credit/CreditDashboard";
 import CreditInstallments from "../credit/CreditInstallments";
-import CreditPayModal from "../credit/CreditPayModal";
 import { useMoney } from "../credit/useMoney";
 import WalletCard from "./WalletCard";
 import CreditSummaryCard from "./CreditSummaryCard";
@@ -17,14 +16,13 @@ import WalletCreditHistory from "./WalletCreditHistory";
 
 const WalletCredit = () => {
   const money = useMoney();
-  const { query } = useLocalizedRouter();
+  const { query, replace, push } = useLocalizedRouter();
   const activeModuleId = useAppSelector((state) => state.Module.activeModuleId);
   const orderIdParam = typeof query?.order_id === "string" ? query.order_id : undefined;
   const [data, setData] = useState<CreditStatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [showInstallments, setShowInstallments] = useState(!!orderIdParam);
-  const [payItem, setPayItem] = useState<MonthlyInstallment | null>(null);
+  const [showInstallments, setShowInstallments] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const fetchStatus = useCallback(async () => {
@@ -56,10 +54,12 @@ const WalletCredit = () => {
     fetchStatus();
   }, [fetchStatus, activeModuleId]);
 
-  const handlePaid = () => {
-    setRefreshKey((key) => key + 1);
-    fetchStatus();
-  };
+  useEffect(() => {
+    if (orderIdParam) replace(`/credit-order/${encodeURIComponent(orderIdParam)}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderIdParam]);
+
+  const openOrder = (orderId: string | number) => push(`/credit-order/${orderId}`);
 
   const walletOnly = data?.credit_enabled === false;
   const approved = !walletOnly && data?.credit_status === "approved" && !!data?.account;
@@ -120,17 +120,19 @@ const WalletCredit = () => {
               {t("back")}
             </button>
           </div>
-          <CreditInstallments key={refreshKey} initialOrderId={orderIdParam} onPay={setPayItem} />
+          <CreditInstallments key={refreshKey} onOpenOrder={openOrder} />
         </div>
       )}
 
       {approved && !showInstallments && (
-        <CreditDashboard key={`dash-${refreshKey}`} onPay={setPayItem} onSeeAll={() => setShowInstallments(true)} />
+        <CreditDashboard
+          key={`dash-${refreshKey}`}
+          onOpenOrder={openOrder}
+          onSeeAll={() => setShowInstallments(true)}
+        />
       )}
 
       {!loading && !showInstallments && <WalletCreditHistory key={`hist-${refreshKey}`} showCredit={approved} />}
-
-      <CreditPayModal installment={payItem} onClose={() => setPayItem(null)} onPaid={handlePaid} />
     </div>
   );
 };

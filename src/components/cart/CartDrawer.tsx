@@ -1247,9 +1247,9 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
       });
     }
     if (isCreditSelected && creditPlanId == null) {
-      blockers.push({ message: t("credit_select_plan"), onFix: () => setPaymentOpen(true) });
+      blockers.push({ message: t("credit_select_plan") });
     } else if (isCreditSelected && creditQuote.quote?.within_limit === false) {
-      blockers.push({ message: t("insufficient_credit_limit"), onFix: () => setPaymentOpen(true) });
+      blockers.push({ message: t("insufficient_credit_limit") });
     }
   }
 
@@ -1565,11 +1565,18 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
                 onTopUp={openTopUp}
                 method={checkout?.selectedPaymentMethod}
                 onSelectMethod={selectPaymentMethod}
+                codAllowed={codAllowed}
+                isPickup={isPickup}
+                open={paymentOpen}
+                onOpenChange={setPaymentOpen}
                 creditOption={
                   <CreditPaymentOption
                     amount={orderTotal}
                     selected={isCreditSelected}
-                    onSelect={() => selectPaymentMethod("Credit")}
+                    onSelect={() => {
+                      selectPaymentMethod("Credit");
+                      setPaymentOpen(false);
+                    }}
                     planId={creditPlanId}
                     onPlanChange={setCreditPlanId}
                     onQuoteChange={setCreditQuote}
@@ -1577,10 +1584,6 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
                     onUnavailable={handleCreditUnavailable}
                   />
                 }
-                codAllowed={codAllowed}
-                isPickup={isPickup}
-                open={paymentOpen}
-                onOpenChange={setPaymentOpen}
               />
             </DrawerSection>
           )}

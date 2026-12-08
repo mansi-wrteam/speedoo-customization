@@ -5,7 +5,7 @@ import RedirectTo from "./RedirectTo";
 const RedirectToWalletCredit = () => {
   const { query } = useRouter();
   const orderId = typeof query.order_id === "string" ? query.order_id : undefined;
-  return <RedirectTo to={orderId ? `/profile/wallet-credit?order_id=${encodeURIComponent(orderId)}` : "/profile/wallet-credit"} />;
+  return <RedirectTo to={orderId ? `/credit-order/${encodeURIComponent(orderId)}` : "/profile/wallet-credit"} />;
 };
 
 export default RedirectToWalletCredit;

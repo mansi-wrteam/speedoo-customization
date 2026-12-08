@@ -26,3 +26,14 @@ export const installmentRemaining = (amount: number | string, paid: number | str
 
 export const isCreditOrder = (paymentMethod: string | null | undefined): boolean =>
   paymentMethod?.toLowerCase() === "credit";
+
+/** Credit screens show dates as `11 Jan 2027`. */
+export const formatCreditDate = (date: string | number | Date | null | undefined): string => {
+  if (!date) return "";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+
+export const isOpenInstallment = (status: string): boolean =>
+  status === "pending" || status === "partial" || status === "overdue";

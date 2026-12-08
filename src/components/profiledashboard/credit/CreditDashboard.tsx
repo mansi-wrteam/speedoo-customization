@@ -3,7 +3,7 @@ import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { CreditDashboardData, MonthlyInstallment } from "@/types/models";
-import InstallmentRow from "./InstallmentRow";
+import InstallmentCard from "./InstallmentCard";
 
 const Count = ({ label, value, danger }: { label: string; value: number; danger?: boolean }) => (
   <div className="rounded-xl bg-[var(--surface-subtle)] p-3 text-center">
@@ -15,12 +15,11 @@ const Count = ({ label, value, danger }: { label: string; value: number; danger?
 );
 
 export interface CreditDashboardProps {
-  /** Omit to hide the "Pay now" buttons. */
-  onPay?: (item: MonthlyInstallment) => void;
+  onOpenOrder: (orderId: MonthlyInstallment["order_id"]) => void;
   onSeeAll?: () => void;
 }
 
-const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
+const CreditDashboard = ({ onOpenOrder, onSeeAll }: CreditDashboardProps) => {
   const [data, setData] = useState<CreditDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -60,11 +59,10 @@ const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
     );
   }
 
-  const sameMonth = (a: MonthlyInstallment, b: MonthlyInstallment | null) =>
-    !!b && String(a.order_id) === String(b.order_id) && a.installment_no === b.installment_no;
-  const upcoming = [data.next_due, ...data.upcoming.filter((item) => !sameMonth(item, data.next_due))].filter(
-    (item): item is MonthlyInstallment => !!item
-  );
+  const upcoming = [data.next_due, ...data.upcoming]
+    .filter((item): item is MonthlyInstallment => !!item)
+    .filter((item, index, all) => all.findIndex((other) => String(other.order_id) === String(item.order_id)) === index)
+    .slice(0, 3);
 
   return (
     <>
@@ -77,7 +75,7 @@ const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-medium text-[var(--foreground-primary)]">{t("credit_upcoming")}</h3>
+          <h3 className="text-base font-medium text-[var(--foreground-primary)]">{t("credit_upcoming_installments")}</h3>
           {onSeeAll && (
             <button type="button" onClick={onSeeAll} className="text-sm text-[var(--brand-foreground-default)] underline">
               {t("see_all")}
@@ -85,12 +83,15 @@ const CreditDashboard = ({ onPay, onSeeAll }: CreditDashboardProps) => {
           )}
         </div>
         {upcoming.length > 0 ? (
-          upcoming.map((item) => (
-            <InstallmentRow key={`${item.order_id}-${item.installment_no}`} item={item} onPay={onPay} />
-          ))
+          <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
+            {upcoming.map((item) => (
+              <InstallmentCard key={item.order_id} item={item} onOpen={onOpenOrder} />
+            ))}
+          </div>
         ) : (
           <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_upcoming")}</p>
         )}
+        <p className="text-xs text-[var(--foreground-secondary)]">{t("credit_cash_note")}</p>
       </div>
     </>
   );

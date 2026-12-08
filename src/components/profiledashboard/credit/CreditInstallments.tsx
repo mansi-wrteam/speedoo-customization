@@ -4,28 +4,23 @@ import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { Id } from "@/types/common";
 import type { InstallmentStatus, MonthlyInstallment } from "@/types/models";
-import InstallmentRow from "./InstallmentRow";
-import CreditOrderSchedule from "./CreditOrderSchedule";
+import InstallmentCard from "./InstallmentCard";
 
-type Filter = InstallmentStatus | "upcoming" | "all";
+type Filter = Extract<InstallmentStatus, "overdue" | "paid"> | "upcoming" | "all";
 const FILTERS: { id: Filter; label: string }[] = [
+  { id: "upcoming", label: "credit_upcoming" },
+  { id: "overdue", label: "credit_overdue" },
+  { id: "paid", label: "credit_paid" },
   { id: "all", label: "all" },
-  { id: "upcoming", label: "credit_upcoming_filter" },
-  { id: "pending", label: "credit_st_pending" },
-  { id: "partial", label: "credit_st_partial" },
-  { id: "overdue", label: "credit_st_overdue" },
-  { id: "paid", label: "credit_st_paid" },
 ];
 const PAGE_SIZE = 10;
 
 export interface CreditInstallmentsProps {
-  initialOrderId?: Id;
-  onPay?: (item: MonthlyInstallment) => void;
+  onOpenOrder: (orderId: Id) => void;
 }
 
-const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) => {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [orderId, setOrderId] = useState<Id | null>(initialOrderId ?? null);
+const CreditInstallments = ({ onOpenOrder }: CreditInstallmentsProps) => {
+  const [filter, setFilter] = useState<Filter>("upcoming");
   const [items, setItems] = useState<MonthlyInstallment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -40,6 +35,7 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
     try {
       const response = await api.getCreditInstallments({
         status: nextFilter === "all" ? undefined : nextFilter,
+        perOrder: nextFilter === "upcoming" || nextFilter === "overdue",
         page: nextPage,
         limit: PAGE_SIZE,
       });
@@ -65,12 +61,8 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
   }, []);
 
   useEffect(() => {
-    if (orderId === null) fetchPage(filter, 1);
-  }, [filter, orderId, fetchPage]);
-
-  if (orderId !== null) {
-    return <CreditOrderSchedule orderId={orderId} onBack={() => setOrderId(null)} onPay={onPay} />;
-  }
+    fetchPage(filter, 1);
+  }, [filter, fetchPage]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -104,14 +96,11 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
         <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_installments")}</p>
       ) : (
         <>
-          {items.map((item) => (
-            <InstallmentRow
-              key={`${item.order_id}-${item.installment_no}`}
-              item={item}
-              onPay={onPay}
-              onViewOrder={setOrderId}
-            />
-          ))}
+          <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
+            {items.map((item) => (
+              <InstallmentCard key={`${item.order_id}-${item.installment_no}`} item={item} onOpen={onOpenOrder} />
+            ))}
+          </div>
           {page * PAGE_SIZE < total && (
             <div className="flex justify-center">
               <button
@@ -126,7 +115,7 @@ const CreditInstallments = ({ initialOrderId, onPay }: CreditInstallmentsProps) 
           )}
         </>
       )}
-      <p className="text-xs text-[var(--foreground-secondary)]">{t("credit_cash_info")}</p>
+      <p className="text-xs text-[var(--foreground-secondary)]">{t("credit_cash_note")}</p>
     </div>
   );
 };

@@ -146,6 +146,11 @@ export interface MonthlyInstallment {
   remaining: Numeric;
   status: InstallmentStatus;
   sellers: MonthlyInstallmentSeller[];
+  product_name?: Nullable<string>;
+  product_image?: Nullable<string>;
+  items_count?: number;
+  installments_total?: number;
+  installments_paid?: number;
 }
 
 /** One seller's schedule in `GET credit/order` (`data.credit_orders[]`). */
