@@ -2,7 +2,7 @@ import React from "react";
 import Image from "next/image";
 import { MdCalendarMonth, MdChevronRight } from "react-icons/md";
 import { t } from "@/utils/translation";
-import { formatCreditDate, installmentRemaining } from "@/utils/credit";
+import { creditDueText, installmentRemaining } from "@/utils/credit";
 import type { MonthlyInstallment } from "@/types/models";
 import { useMoney } from "./useMoney";
 
@@ -26,7 +26,7 @@ const InstallmentCard = ({ item, onOpen }: InstallmentCardProps) => {
         : item.status === "cancelled"
           ? { text: t("credit_st_cancelled"), className: "text-[var(--foreground-tertiary)]" }
           : {
-              text: `${t("credit_due_on")} ${formatCreditDate(item.due_date)} · ${money(remaining)}`,
+              text: `${item.due_date ? `${t("credit_due_on")} ` : ""}${creditDueText(item, t)} · ${money(remaining)}`,
               className: "text-[var(--foreground-secondary)]",
             };
 

@@ -1,5 +1,6 @@
 import { formatCustomDate } from "@/lib/utils";
 import { setFilterCategory } from "@/redux/slices/productFilterSlice";
+import { setActiveModule } from "@/redux/slices/moduleSlice";
 import Image from "next/image";
 import { useLocalizedRouter } from "@/utils/localizedNav";
 import React, { useState } from "react";
@@ -49,7 +50,10 @@ const NotificationCard = ({ notification }: NotificationCardProps) => {
         toast.error(t("something_went_wrong"));
       }
     } else if (notification?.type === "credit") {
+      if (notification?.module_id) dispatch(setActiveModule({ data: notification.module_id }));
       router.push("/profile/wallet-credit");
+    } else if (notification?.type === "order" && notification?.type_id) {
+      router.push(`/order-detail/${notification.type_id}`);
     } else if (notification?.type === "url") {
       window.open(notification?.link_url, "_blank");
     }

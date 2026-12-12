@@ -22,14 +22,14 @@ const WalletCard = () => {
           onClick={() => setAddWalletModal(true)}
           className="flex-1 rounded-lg bg-[var(--brand-foreground-default)] px-4 py-2 text-sm font-semibold text-white"
         >
-          {t("addWalletBalance")}
+          {t("wallet_recharge")}
         </button>
         <button
           type="button"
           onClick={() => setRedeemModal(true)}
           className="flex-1 rounded-lg border border-[var(--border-default)] bg-white px-4 py-2 text-sm font-semibold text-[var(--foreground-primary)]"
         >
-          {t("coupon_redeem_title")}
+          {t("recharge_code")}
         </button>
       </div>
       <WalletBalanceModal addWalletModal={addWalletModal} setAddWalletModal={setAddWalletModal} />

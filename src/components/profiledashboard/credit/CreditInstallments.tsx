@@ -17,10 +17,11 @@ const PAGE_SIZE = 10;
 
 export interface CreditInstallmentsProps {
   onOpenOrder: (orderId: Id) => void;
+  initialFilter?: Filter;
 }
 
-const CreditInstallments = ({ onOpenOrder }: CreditInstallmentsProps) => {
-  const [filter, setFilter] = useState<Filter>("upcoming");
+const CreditInstallments = ({ onOpenOrder, initialFilter = "upcoming" }: CreditInstallmentsProps) => {
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [items, setItems] = useState<MonthlyInstallment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -93,7 +94,10 @@ const CreditInstallments = ({ onOpenOrder }: CreditInstallmentsProps) => {
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_installments")}</p>
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-[var(--foreground-primary)]">{t("credit_no_installments")}</p>
+          <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_installments_description")}</p>
+        </div>
       ) : (
         <>
           <div className="flex flex-col divide-y divide-[var(--border-subtle)]">

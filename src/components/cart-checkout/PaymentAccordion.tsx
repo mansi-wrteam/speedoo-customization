@@ -205,7 +205,7 @@ const PaymentAccordion = ({
 
         {open && (
           <div className="border-t border-[var(--border-subtle)] px-2 py-2">
-            {wallet}
+            {method !== "Credit" && wallet}
             {!walletCovers && (
               <>
                 {gateways.map((gateway) =>

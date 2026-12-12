@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/utils/translation";
-import { LocalizedLink } from "@/utils/localizedNav";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
+import { CiWallet } from "react-icons/ci";
+import { MdCheckCircleOutline, MdOutlineReceiptLong, MdSwapHoriz } from "react-icons/md";
+import { formatActivityDate } from "@/utils/credit";
 import { useMoney } from "../credit/useMoney";
 import type { CustomerActivity, CustomerActivityType } from "@/types/models";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
+
+const ROW_ICON = {
+  wallet: CiWallet,
+  credit: MdOutlineReceiptLong,
+  repayment: MdCheckCircleOutline,
+} as const;
+const ROW_TAG = { wallet: "wallet", credit: "credit", repayment: "credit_repayment_tag" } as const;
 
 export interface ActivityListProps {
   type: CustomerActivityType;
@@ -75,21 +84,28 @@ const ActivityList = ({ type }: ActivityListProps) => {
   }
 
   if (items.length === 0) {
-    return <p className="text-sm text-[var(--foreground-secondary)]">{t("no_transaction")}</p>;
+    return <p className="text-sm text-[var(--foreground-secondary)]">{t("credit_no_activity")}</p>;
   }
 
   return (
     <div className="flex flex-col gap-2">
       {items.map((item) => {
         const isIn = item.direction === "in";
+        const Icon = ROW_ICON[item.type as keyof typeof ROW_ICON] ?? MdSwapHoriz;
+        const tag = ROW_TAG[item.type as keyof typeof ROW_TAG];
         const row = (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
-            <div className="min-w-0 flex-1">
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[var(--surface-subtle)]">
+              <Icon size={18} className="text-[var(--brand-foreground-default)]" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="text-sm font-medium text-[var(--foreground-primary)]">{item.title}</div>
-              <div className="text-xs text-[var(--foreground-secondary)]">
-                {item.order_id ? `${t("order")} #${item.order_id} · ` : ""}
-                {new Date(item.created_at).toLocaleString()}
-              </div>
+              {tag && (
+                <span className="w-fit rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--foreground-secondary)]">
+                  {t(tag)}
+                </span>
+              )}
+              <div className="text-xs text-[var(--foreground-secondary)]">{formatActivityDate(item.created_at)}</div>
             </div>
             {item.direction !== "none" && (
               <div className={`text-sm font-semibold ${isIn ? "text-green-600" : "text-[var(--foreground-primary)]"}`}>
@@ -99,13 +115,7 @@ const ActivityList = ({ type }: ActivityListProps) => {
             )}
           </div>
         );
-        return item.order_id ? (
-          <LocalizedLink key={item.id} href={`/order-detail/${item.order_id}`}>
-            {row}
-          </LocalizedLink>
-        ) : (
-          <React.Fragment key={item.id}>{row}</React.Fragment>
-        );
+        return <React.Fragment key={item.id}>{row}</React.Fragment>;
       })}
       {page * PAGE_SIZE < total && (
         <div className="flex justify-center">

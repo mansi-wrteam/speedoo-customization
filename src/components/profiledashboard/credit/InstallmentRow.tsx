@@ -1,7 +1,7 @@
 import React from "react";
 import { t } from "@/utils/translation";
 import { formatDate } from "@/utils/helperFunction";
-import { INSTALLMENT_STATUS_BADGE, installmentRemaining } from "@/utils/credit";
+import { creditDueText, INSTALLMENT_STATUS_BADGE, installmentRemaining, isAwaitingDelivery } from "@/utils/credit";
 import type { MonthlyInstallment } from "@/types/models";
 import { useMoney } from "./useMoney";
 
@@ -16,7 +16,8 @@ export interface InstallmentRowProps {
 const InstallmentRow = ({ item, onPay, onViewOrder }: InstallmentRowProps) => {
   const money = useMoney();
   const remaining = Number(item.remaining ?? installmentRemaining(item.amount, item.paid_amount));
-  const canPay = onPay && (item.status === "pending" || item.status === "partial" || item.status === "overdue");
+  const canPay =
+    onPay && !isAwaitingDelivery(item) && (item.status === "pending" || item.status === "partial" || item.status === "overdue");
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
       <div className="min-w-0 flex-1">
@@ -33,7 +34,8 @@ const InstallmentRow = ({ item, onPay, onViewOrder }: InstallmentRowProps) => {
           · {t("credit_installment")} {item.installment_no}
         </div>
         <div className="text-xs text-[var(--foreground-secondary)]">
-          {t("credit_due_on")} {formatDate(item.due_date)}
+          {item.due_date && `${t("credit_due_on")} `}
+          {creditDueText(item, t, formatDate)}
           {Number(item.paid_amount) > 0 && ` · ${t("credit_paid_amount")} ${money(item.paid_amount)}`}
         </div>
       </div>

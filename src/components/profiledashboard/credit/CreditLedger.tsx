@@ -78,6 +78,7 @@ const CreditLedger = ({ limit }: CreditLedgerProps) => {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium text-[var(--foreground-primary)]">
                 {t(`credit_entry_${entry.entry_type}`)}
+                {entry.entry_type === "repayment" && entry.method ? ` · ${t(`credit_method_${entry.method}`)}` : ""}
                 {entry.order_id ? ` · ${t("order")} #${entry.order_id}` : ""}
               </div>
               <div className="text-xs text-[var(--foreground-secondary)]">
@@ -85,6 +86,11 @@ const CreditLedger = ({ limit }: CreditLedgerProps) => {
                 {entry.note ? ` · ${entry.note}` : ""}
                 {entry.reference ? ` · ${entry.reference}` : ""}
               </div>
+              {Number(entry.wallet_refunded) > 0 && (
+                <div className="text-xs text-green-600">
+                  {t("credit_refunded_to_wallet").replace("{amount}", money(entry.wallet_refunded))}
+                </div>
+              )}
             </div>
             <div className="text-end">
               <div className={`text-sm font-semibold ${isDebit ? "text-red-600" : "text-green-600"}`}>

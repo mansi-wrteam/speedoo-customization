@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { useSelector } from "react-redux";
 import { CiWallet } from "react-icons/ci";
+import { MdInfoOutline, MdLocalShipping } from "react-icons/md";
 import { MdCalendarMonth, MdCheck, MdCheckCircle, MdKeyboardArrowDown } from "react-icons/md";
 import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
-import { formatCreditDate, installmentRemaining, isOpenInstallment } from "@/utils/credit";
+import { creditDueText, installmentRemaining, isAwaitingDelivery, isOpenInstallment } from "@/utils/credit";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import WalletBalanceModal from "@/components/profiledashboard/wallet/WalletBalanceModal";
 import RedeemCouponModal from "@/components/profiledashboard/coupon/RedeemCouponModal";
@@ -21,6 +22,8 @@ const remainingOf = (item: MonthlyInstallment) =>
 
 type DotKind = "paid" | "next" | "overdue" | "overdue-ring" | "idle";
 
+const isLocked = (item: MonthlyInstallment) => item.status !== "paid" && isAwaitingDelivery(item);
+
 const Dot = ({ kind }: { kind: DotKind }) => {
   if (kind === "paid") {
     return (
@@ -35,7 +38,7 @@ const Dot = ({ kind }: { kind: DotKind }) => {
       : kind === "overdue" || kind === "overdue-ring"
         ? "border-red-600"
         : "border-[var(--border-default)]";
-  const fill = kind === "next" ? "bg-[var(--brand-foreground-default)]" : kind === "overdue" ? "bg-red-600" : "";
+  const fill = kind === "next" || kind === "overdue" ? "bg-[var(--brand-foreground-default)]" : "";
   return (
     <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 bg-white ${ring}`}>
       {fill && <span className={`h-2 w-2 rounded-full ${fill}`} />}
@@ -103,6 +106,8 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
   const first = months[0];
   const next = months.find((item) => isOpenInstallment(item.status));
   const amountDue = next ? remainingOf(next) : 0;
+  const awaitingDelivery = !!next && isAwaitingDelivery(next);
+  const wasCancelled = !next && months.some((item) => item.status === "cancelled");
   const lowWallet = !!next && balance < amountDue;
   const extra = (first?.items_count ?? 0) > 1 ? ` + ${(first?.items_count ?? 1) - 1} ${t("credit_more_items")}` : "";
   const title = first?.product_name ? `${first.product_name}${extra}` : `${t("order")} #${orderId}`;
@@ -110,13 +115,14 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
 
   const dotKind = (item: MonthlyInstallment): DotKind => {
     if (item.status === "paid") return "paid";
-    if (item === next) return item.status === "overdue" ? "overdue" : "next";
+    if (item === next) return isLocked(item) ? "idle" : item.status === "overdue" ? "overdue" : "next";
     return item.status === "overdue" ? "overdue-ring" : "idle";
   };
 
   const statusText = (item: MonthlyInstallment) => {
     if (item.status === "paid") return { text: t("credit_paid"), className: "text-green-600" };
     if (item.status === "overdue") return { text: t("credit_overdue"), className: "text-red-600" };
+    if (item === next && isLocked(item)) return { text: t("credit_after_delivery"), className: "text-[var(--foreground-tertiary)]" };
     if (item === next) return { text: t("credit_next_payment"), className: "text-[var(--brand-foreground-default)]" };
     if (item.status === "partial") return { text: t("credit_partly_paid"), className: "text-amber-600" };
     if (item.status === "cancelled") return { text: t("credit_st_cancelled"), className: "text-[var(--foreground-tertiary)]" };
@@ -169,7 +175,8 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
               {months.map((item, index) => {
                 const status = statusText(item);
                 const last = index === months.length - 1;
-                const sellers = item === next && item.sellers.length >= 2 ? item.sellers : [];
+                const activeSellers = item.sellers.filter((seller) => Number(seller.amount) > 0);
+                const sellers = item === next && activeSellers.length >= 2 ? activeSellers : [];
                 return (
                   <div key={item.installment_no} className="flex gap-3">
                     <div className="flex flex-col items-center">
@@ -190,7 +197,7 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="text-[var(--foreground-tertiary)]">{formatCreditDate(item.due_date)}</span>
+                        <span className="text-[var(--foreground-tertiary)]">{creditDueText(item, t)}</span>
                         {status && <span className={`font-semibold ${status.className}`}>{status.text}</span>}
                       </div>
                       {sellers.map((seller) => (
@@ -226,10 +233,20 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
         )}
       </div>
 
-      {!next ? (
+      {wasCancelled ? (
+        <div className="flex items-center justify-center gap-2 rounded-2xl bg-[var(--surface-subtle)] p-4 text-sm font-semibold text-[var(--foreground-secondary)]">
+          <MdInfoOutline size={20} />
+          {t("credit_order_cancelled_note")}
+        </div>
+      ) : !next ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl bg-green-50 p-4 text-sm font-semibold text-green-700">
           <MdCheckCircle size={20} />
           {t("credit_all_paid")}
+        </div>
+      ) : awaitingDelivery ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-[var(--surface-subtle)] p-4 text-sm text-[var(--foreground-secondary)]">
+          <MdLocalShipping size={22} className="flex-shrink-0 text-[var(--brand-foreground-default)]" />
+          {t("credit_pay_after_delivery")}
         </div>
       ) : (
         <>
@@ -244,6 +261,9 @@ const CreditOrderInstallments = ({ orderId }: CreditOrderInstallmentsProps) => {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-bold text-[var(--foreground-primary)]">{t("wallet")}</span>
                 <span className="text-xs text-[var(--foreground-tertiary)]">{money(balance)}</span>
+                {next?.due_on_delivery && (
+                  <span className="mt-0.5 text-xs text-[var(--foreground-secondary)]">{t("credit_pay_wallet_or_cash_hint")}</span>
+                )}
               </span>
               <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-[var(--brand-foreground-default)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--brand-foreground-default)]" />

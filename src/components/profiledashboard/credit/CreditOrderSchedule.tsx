@@ -106,7 +106,7 @@ const CreditOrderSchedule = ({ orderId, onBack, onPay }: CreditOrderScheduleProp
               <h4 className="text-sm font-medium text-[var(--foreground-primary)]">{t("credit_payments")}</h4>
               {detail.payments.map((payment) => (
                 <div key={payment.id} className="text-xs text-[var(--foreground-secondary)]">
-                  {t(payment.method === "cash" ? "credit_method_cash" : "credit_method_wallet")} · {money(payment.amount)} ·{" "}
+                  {t(`credit_method_${payment.method}`)} · {money(payment.amount)} ·{" "}
                   {t(`credit_pay_${payment.status}`)}
                   {payment.receipt_no && ` · ${payment.receipt_no}`}
                   {payment.created_at && ` · ${formatDate(payment.created_at)}`}

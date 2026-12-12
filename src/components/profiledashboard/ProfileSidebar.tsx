@@ -413,10 +413,12 @@ const ProfileSidebar = ({ setSelectedTab, selectedTab }: ProfileSidebarProps) =>
                 <span className="ml-12 md:ml-[0] lg:ml-12">
                   {t("walletBalance")}
                 </span>
-                <span className="text-base font-semibold leading-6 text-[var(--brand-foreground-default)] bg-[var(--brand-background-subtle)] p-2 rounded-lg">
-                  {setting?.currency}
-                  {user?.balance}
-                </span>
+                {Number(user?.balance) > 0 && (
+                  <span className="text-base font-semibold leading-6 text-[var(--brand-foreground-default)] bg-[var(--brand-background-subtle)] p-2 rounded-lg">
+                    {setting?.currency}
+                    {user?.balance}
+                  </span>
+                )}
               </li>
               <li
                 className={`p-4  cursor-pointer  opacity-[0.76] ${

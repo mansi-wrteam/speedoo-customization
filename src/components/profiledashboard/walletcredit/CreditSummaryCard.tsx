@@ -10,7 +10,7 @@ export interface CreditSummaryCardProps {
 const CreditSummaryCard = ({ account }: CreditSummaryCardProps) => {
   const money = useMoney();
   const limit = Number(account.credit_limit) || 0;
-  const used = limit > 0 ? Math.min(100, Math.max(0, (Number(account.outstanding_amount) / limit) * 100)) : 0;
+  const free = limit > 0 ? Math.min(100, Math.max(0, (Number(account.available_credit) / limit) * 100)) : 0;
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] p-5">
@@ -22,7 +22,7 @@ const CreditSummaryCard = ({ account }: CreditSummaryCardProps) => {
       </div>
       <div className="text-3xl font-bold text-[var(--foreground-primary)]">{money(account.available_credit)}</div>
       <div className="h-2 overflow-hidden rounded-full bg-[var(--border-subtle)]">
-        <div className="h-full rounded-full bg-[var(--brand-foreground-default)]" style={{ width: `${used}%` }} />
+        <div className="h-full rounded-full bg-[var(--brand-foreground-default)]" style={{ width: `${free}%` }} />
       </div>
       <div className="flex justify-between text-sm text-[var(--foreground-secondary)]">
         <span>

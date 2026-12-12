@@ -4,7 +4,7 @@ export type CreditStatus = "none" | "pending" | "approved" | "rejected";
 export type CreditAccountStatus = "active" | "suspended";
 export type InstallmentStatus = "pending" | "partial" | "paid" | "overdue" | "cancelled";
 export type CreditOrderStatus = "active" | "completed" | "cancelled";
-export type CreditPaymentMethod = "wallet" | "cash";
+export type CreditPaymentMethod = "wallet" | "cash" | "delivery";
 export type CreditPaymentStatus = "pending" | "confirmed" | "rejected";
 export type LedgerEntryType = "purchase" | "repayment" | "refund" | "adjustment" | "limit_change";
 export type LedgerDirection = "debit" | "credit";
@@ -26,7 +26,10 @@ export interface CreditAccount {
 
 export interface CreditDocument {
   type: string;
+  /** Signed link. */
   url: Url;
+  /** Seconds the link stays valid, as of the response. */
+  expires_in?: number;
 }
 
 export interface CreditApplication {
@@ -55,10 +58,27 @@ export interface CreditStatusData {
   purchase_blocked_reason: Nullable<CreditBlockedReason | string>;
 }
 
-export interface CreditScheduleItem {
+/** Fields shared by every schedule entry and installment row. */
+export interface InstallmentDueInfo {
+  /** `null` until the order is delivered. */
+  due_date: Nullable<DateString>;
+  /** `true` for payment 1. */
+  due_on_delivery: boolean;
+  /** 0 for payment 1, then 1, 2, … `null` on orders placed before this release. */
+  months_after_delivery: Nullable<number>;
+}
+
+export interface CreditScheduleItem extends InstallmentDueInfo {
   installment_no: number;
-  due_date: DateString;
   amount: Numeric;
+}
+
+/** One seller's part of a quote; present when the cart has more than one seller. */
+export interface CreditQuoteSeller {
+  seller_id: Id;
+  seller_name?: Nullable<string>;
+  total_payable: Numeric;
+  schedule: CreditScheduleItem[];
 }
 
 export interface CreditQuote {
@@ -66,6 +86,7 @@ export interface CreditQuote {
   fee: Numeric;
   total_payable: Numeric;
   schedule: CreditScheduleItem[];
+  credit_orders?: CreditQuoteSeller[];
 }
 
 export interface InstallmentPlan {
@@ -112,11 +133,10 @@ export interface CreditOrderSummary {
   status: CreditOrderStatus;
 }
 
-export interface Installment {
+export interface Installment extends InstallmentDueInfo {
   id: Id;
   order_id: Id;
   installment_no: number;
-  due_date: DateString;
   amount: Numeric;
   paid_amount: Numeric;
   status: InstallmentStatus;
@@ -137,10 +157,9 @@ export interface MonthlyInstallmentSeller {
 }
 
 /** One order's installment for a month, as returned with `group=order`. It has no `id`: it is keyed by `order_id` + `installment_no`. */
-export interface MonthlyInstallment {
+export interface MonthlyInstallment extends InstallmentDueInfo {
   order_id: Id;
   installment_no: number;
-  due_date: DateString;
   amount: Numeric;
   paid_amount: Numeric;
   remaining: Numeric;
@@ -214,6 +233,10 @@ export interface CreditPayWalletData {
 export interface CreditLedgerEntry {
   id?: Id;
   entry_type: LedgerEntryType;
+  /** Repayment rows only; `null` otherwise. */
+  method?: Nullable<CreditPaymentMethod>;
+  /** Returned to the wallet by a `refund` row; a string such as "218.33". `amount` is the debt removed. */
+  wallet_refunded?: Numeric;
   direction: LedgerDirection;
   amount: Numeric;
   outstanding_after: Numeric;

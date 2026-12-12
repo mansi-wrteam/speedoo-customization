@@ -4,10 +4,11 @@ import { KigenRadio } from "@/components/common/KigenControls";
 import { t } from "@/utils/translation";
 import * as api from "@/api/apiRoutes";
 import { formatDate } from "@/utils/helperFunction";
-import { blockedReasonKey, CREDIT_NOT_AVAILABLE_CODE } from "@/utils/credit";
+import { blockedReasonKey, CREDIT_NOT_AVAILABLE_CODE, CREDIT_NOT_AVAILABLE_FOR_PICKUP_CODE, creditDueText } from "@/utils/credit";
 import { toast } from "react-toastify";
 import { useMoney } from "@/components/profiledashboard/credit/useMoney";
 import type { Id } from "@/types/common";
+import type { OrderType } from "@/types/models";
 import type { CreditPlansData, CreditQuoteData } from "@/types/models";
 
 export interface CreditQuoteState {
@@ -18,6 +19,7 @@ export interface CreditQuoteState {
 export interface CreditPaymentOptionProps {
   /** Checkout final total incl. delivery and charges. */
   amount: number;
+  orderType?: OrderType;
   selected: boolean;
   onSelect: () => void;
   planId: Id | null;
@@ -27,10 +29,13 @@ export interface CreditPaymentOptionProps {
   refreshKey?: number;
   /** Credit was switched off for the module while the customer was at checkout. */
   onUnavailable?: () => void;
+  /** Credit is selected but no plan is usable (no plans, or the account is blocked). */
+  onUnusable?: () => void;
 }
 
 const CreditPaymentOption = ({
   amount,
+  orderType,
   selected,
   onSelect,
   planId,
@@ -38,6 +43,7 @@ const CreditPaymentOption = ({
   onQuoteChange,
   refreshKey = 0,
   onUnavailable,
+  onUnusable,
 }: CreditPaymentOptionProps) => {
   const money = useMoney();
   const [data, setData] = useState<CreditPlansData | null>(null);
@@ -48,7 +54,7 @@ const CreditPaymentOption = ({
     if (!(amount > 0)) return;
     let cancelled = false;
     api
-      .getCreditPlans({ amount })
+      .getCreditPlans({ amount, orderType })
       .then((response) => {
         if (cancelled) return;
         setData(response.status == 1 ? response.data : null);
@@ -60,7 +66,7 @@ const CreditPaymentOption = ({
     return () => {
       cancelled = true;
     };
-  }, [amount, refreshKey]);
+  }, [amount, orderType, refreshKey]);
 
   useEffect(() => {
     if (!selected || planId == null || !(amount > 0)) {
@@ -73,12 +79,12 @@ const CreditPaymentOption = ({
     setQuoteError(null);
     onQuoteChange({ quote: null, loading: true });
     api
-      .getCreditQuote({ installmentPlanId: planId, amount })
+      .getCreditQuote({ installmentPlanId: planId, amount, orderType })
       .then((response) => {
         if (cancelled) return;
         if (
           response.status != 1 &&
-          response.code === CREDIT_NOT_AVAILABLE_CODE
+          (response.code === CREDIT_NOT_AVAILABLE_CODE || response.code === CREDIT_NOT_AVAILABLE_FOR_PICKUP_CODE)
         ) {
           toast.error(response.message);
           onUnavailable?.();
@@ -99,7 +105,7 @@ const CreditPaymentOption = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, planId, amount]);
+  }, [selected, planId, amount, orderType]);
 
   // A plan that stops covering the cart (items changed) must not stay selected.
   useEffect(() => {
@@ -112,6 +118,12 @@ const CreditPaymentOption = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  useEffect(() => {
+    if (!selected || !data) return;
+    if (data.plans.length === 0 || data.purchase_blocked_reason) onUnusable?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, selected]);
 
   const blockedKey = data
     ? blockedReasonKey(data.purchase_blocked_reason)
@@ -168,18 +180,30 @@ const CreditPaymentOption = ({
             <span className="text-[11.5px] font-bold text-[var(--foreground-secondary)]">
               {t("credit_choose_plan")}
             </span>
-            {data.plans.map((plan) => (
+            {data.plans.map((plan) => {
+              const overLimit =
+                !!plan.quote &&
+                Number(plan.quote.total_payable) > Number(data.available_credit);
+              return (
               <label
                 key={plan.id}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border-subtle)] p-2"
+                className={`flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] p-2 ${
+                  overLimit ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                }`}
               >
                 <KigenRadio
                   name="credit_plan"
                   checked={String(planId) === String(plan.id)}
-                  onChange={() => onPlanChange(plan.id)}
+                  disabled={overLimit}
+                  onChange={() => !overLimit && onPlanChange(plan.id)}
                 />
                 <span className="flex min-w-0 flex-1 flex-col text-[12px] text-[var(--foreground-primary)]">
                   <b>{plan.name}</b>
+                  {overLimit && (
+                    <span className="text-[var(--status-error-default)]">
+                      {t("credit_over_limit")}
+                    </span>
+                  )}
                   {plan.quote && (
                     <span className="text-[var(--foreground-tertiary)]">
                       {plan.quote.schedule.length} ×{" "}
@@ -191,7 +215,8 @@ const CreditPaymentOption = ({
                   )}
                 </span>
               </label>
-            ))}
+              );
+            })}
 
             {quoteError && (
               <p className="rounded-lg bg-[var(--surface-subtle)] p-2 text-[12px] font-semibold text-[var(--status-error-default)]">
@@ -208,11 +233,40 @@ const CreditPaymentOption = ({
                   >
                     <span>
                       {t("credit_installment")} {item.installment_no} ·{" "}
-                      {formatDate(item.due_date)}
+                      {creditDueText(item, t, formatDate)}
                     </span>
                     <b>{money(item.amount)}</b>
                   </div>
                 ))}
+                <p className="mt-1 text-[var(--foreground-tertiary)]">
+                  {t("credit_first_on_delivery_note")}
+                </p>
+                {(quote.credit_orders?.length ?? 0) > 1 && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer font-bold text-[var(--foreground-secondary)]">
+                      {t("credit_schedule_by_seller")}
+                    </summary>
+                    {quote.credit_orders?.map((order) => (
+                      <div key={order.seller_id} className="mt-2 flex flex-col gap-1">
+                        <div className="flex justify-between font-bold">
+                          <span>
+                            {order.seller_name || `${t("seller")} #${order.seller_id}`}
+                          </span>
+                          <span>{money(order.total_payable)}</span>
+                        </div>
+                        {order.schedule.map((item) => (
+                          <div
+                            key={item.installment_no}
+                            className="flex justify-between text-[var(--foreground-tertiary)]"
+                          >
+                            <span>{creditDueText(item, t, formatDate)}</span>
+                            <span>{money(item.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </details>
+                )}
                 {!quote.within_limit && (
                   <p className="mt-1 font-semibold text-[var(--status-error-default)]">
                     {t("insufficient_credit_limit")} ({t("credit_available")}{" "}

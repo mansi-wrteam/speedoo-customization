@@ -21,7 +21,7 @@ import UnavailableItemsCard from "../cart-checkout/UnavailableItemsCard";
 import BillDetailsCard from "../cart-checkout/BillDetailsCard";
 import PaymentAccordion from "../cart-checkout/PaymentAccordion";
 import CreditPaymentOption, { type CreditQuoteState } from "../cart-checkout/CreditPaymentOption";
-import { CREDIT_NOT_AVAILABLE_CODE } from "@/utils/credit";
+import { CREDIT_PLACE_ORDER_RELOAD_CODES } from "@/utils/credit";
 import PreferredDeliveryModal from "../cart-checkout/PreferredDeliveryModal";
 import CouponModal from "../cart-checkout/CouponModal";
 import QuickDeliveryCard from "../quick-delivery/QuickDeliveryCard";
@@ -233,7 +233,9 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
   const currency = setting?.setting?.currency ?? "";
   const decimals = setting?.setting?.decimal_point;
 
-  const footerTotal = signedIn && !checkOutError ? amountDue : Number(cart?.cartSubTotal ?? 0);
+  const creditTotal = isCreditSelected && creditQuote.quote ? Number(creditQuote.quote.total_payable) : null;
+  const footerTotal =
+    signedIn && !checkOutError ? (creditTotal ?? amountDue) : Number(cart?.cartSubTotal ?? 0);
 
   // ── Loading ───────────────────────────────────────────────────────────────
 
@@ -749,6 +751,12 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
   };
 
   useEffect(() => {
+    if (isPickup && checkout?.selectedPaymentMethod === "Credit") {
+      dispatch(setPaymentMethod({ data: null }));
+    }
+  }, [isPickup, checkout?.selectedPaymentMethod, dispatch]);
+
+  useEffect(() => {
     if (checkout?.selectedPaymentMethod !== "Credit") {
       setCreditPlanId(null);
       setCreditQuote({ quote: null, loading: false });
@@ -875,9 +883,9 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
       method === "dpo" ? "DPO" : String(method).charAt(0).toUpperCase() + String(method).slice(1);
     const status = method === "COD" || method === "wallet" || method === "Credit" ? 2 : 1;
 
-    try {
-      setPlacing(true);
-      const response = await api.placeOrder({
+    const idempotencyKey = method === "Credit" ? crypto.randomUUID() : undefined;
+    const place = () =>
+      api.placeOrder({
         productVariantId: cart?.checkout?.product_variant_id,
         quantity: cart?.checkout?.quantity,
         total: cart?.checkout?.sub_total,
@@ -893,15 +901,32 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
         installmentPlanId: method === "Credit" ? (creditPlanId ?? undefined) : undefined,
         status,
         order_type: checkout?.orderType,
+        idempotencyKey,
         prescriptionGroups: checkout?.prescriptionGroups?.map((group) => ({
           productVariantIds: group.productIds,
           images: group.images?.map((image) => image.file),
         })),
       });
+
+    try {
+      setPlacing(true);
+      let response = await place();
+      for (let attempt = 0; attempt < 3 && response?.code === "order_in_progress"; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        response = await place();
+      }
       setPlacing(false);
       if (response?.status != 1) {
         toast.error(response?.message);
-        if (response?.code === CREDIT_NOT_AVAILABLE_CODE) handleCreditUnavailable();
+        const code = response?.code;
+        if (code && CREDIT_PLACE_ORDER_RELOAD_CODES.includes(code)) {
+          handleCreditUnavailable();
+        } else if (code === "credit_total_mismatch") {
+          await fetchCharges();
+        } else if (code === "credit_cannot_be_combined_with_wallet") {
+          dispatch(setWalletChecked({ data: false }));
+          dispatch(setUserWalletBalance({ data: 0 }));
+        }
         return;
       }
       dispatch(setOrderNote({ data: "" }));
@@ -1246,14 +1271,16 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
         onFix: () => setPaymentOpen(true),
       });
     }
-    if (isCreditSelected && creditPlanId == null) {
-      blockers.push({ message: t("credit_select_plan") });
-    } else if (isCreditSelected && creditQuote.quote?.within_limit === false) {
+    if (isCreditSelected && creditPlanId != null && creditQuote.quote?.within_limit === false) {
       blockers.push({ message: t("insufficient_credit_limit") });
     }
   }
 
   // Also disabled while charges recalculate — the total on screen is stale (§1.7).
+  const scrollToCreditPlans = () =>
+    document.querySelector('[data-method="Credit"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+
+  const needsCreditPlan = signedIn && isCreditSelected && creditPlanId == null;
   const placeOrderBlocked =
     rows.length === 0 ||
     cartLoadError !== null ||
@@ -1572,6 +1599,7 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
                 creditOption={
                   <CreditPaymentOption
                     amount={orderTotal}
+                    orderType={checkout?.orderType}
                     selected={isCreditSelected}
                     onSelect={() => {
                       selectPaymentMethod("Credit");
@@ -1582,6 +1610,7 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
                     onQuoteChange={setCreditQuote}
                     refreshKey={creditRefreshKey}
                     onUnavailable={handleCreditUnavailable}
+                    onUnusable={() => dispatch(setPaymentMethod({ data: null }))}
                   />
                 }
               />
@@ -1602,13 +1631,18 @@ const CartDrawer = ({ showCart, onClose, setMobileActiveKey }: CartDrawerProps) 
           </div>
           <button
             type="button"
-            onClick={handlePlaceOrder}
-            disabled={placeOrderBlocked}
+            onClick={needsCreditPlan ? scrollToCreditPlans : handlePlaceOrder}
+            disabled={placeOrderBlocked && !needsCreditPlan}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--button-primary-background-default)] py-3.5 text-[15px] font-extrabold text-[var(--button-primary-foreground-default)] transition-colors hover:bg-[var(--button-primary-background-hover)] disabled:cursor-not-allowed disabled:bg-[var(--button-primary-background-disabled)] disabled:text-[var(--button-primary-foreground-disabled)]"
           >
-            {signedIn ? t("place_order") : t("login_to_checkout")}
+            {!signedIn ? t("login_to_checkout") : needsCreditPlan ? t("credit_choose_plan") : t("place_order")}
             <MdChevronRight size={18} />
           </button>
+          {isCreditSelected && creditPlanId != null && (
+            <p className="mt-2 text-center text-[11.5px] text-[var(--foreground-tertiary)]">
+              {t("pay_via")} {t("credit")}
+            </p>
+          )}
           {blockers[0] &&
             (blockers[0].onFix ? (
               <button

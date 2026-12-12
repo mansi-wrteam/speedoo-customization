@@ -1141,6 +1141,8 @@ export interface PlaceOrderParams {
   /** Order status code (1 payment pending, 2 received). */
   status?: number;
   order_type?: OrderType;
+  /** New UUID per attempt; reuse it when retrying the same one. Sent for credit orders. */
+  idempotencyKey?: string;
   /** Legacy flat list of prescription images. */
   prescription?: (File | Blob)[];
   prescriptionGroups?: PlaceOrderPrescriptionGroup[];
@@ -1162,6 +1164,7 @@ export const placeOrder = async ({
   installmentPlanId,
   status,
   order_type = "doorstep",
+  idempotencyKey,
   prescription,
   prescriptionGroups,
 }: PlaceOrderParams): Promise<ApiResponse<PlaceOrderResponseData>> => {
@@ -1219,7 +1222,7 @@ export const placeOrder = async ({
     });
   }
   const response = await api.post<ApiResponse<PlaceOrderResponseData>>(`${apiEndPoints.placeOrder}`, formData, {
-    headers: moduleHeader(),
+    headers: idempotencyKey ? { ...moduleHeader(), "Idempotency-Key": idempotencyKey } : moduleHeader(),
   });
   return response.data;
 };
@@ -1816,13 +1819,17 @@ export interface GetCreditPlansParams {
   productIds?: Id[];
   /** Checkout total; when sent every plan includes a `quote`. */
   amount?: Numeric;
+  /** Credit is not offered for "selfpickup". */
+  orderType?: OrderType;
 }
 
 export const getCreditPlans = async ({
   productIds,
   amount,
+  orderType,
 }: GetCreditPlansParams = {}): Promise<ApiResponse<CreditPlansData>> => {
   const params: Record<string, string | number> = {};
+  if (orderType) params.order_type = orderType;
   if (productIds?.length) params.product_ids = productIds.join(",");
   if (amount !== undefined) params.amount = amount;
   const response = await api.get<ApiResponse<CreditPlansData>>(apiEndPoints.creditPlans, { params, headers: moduleHeader() });
@@ -1834,16 +1841,19 @@ export interface GetCreditQuoteParams {
   /** Checkout final total incl. delivery and charges. */
   amount: Numeric;
   productIds?: Id[];
+  orderType?: OrderType;
 }
 
 export const getCreditQuote = async ({
   installmentPlanId,
   amount,
   productIds,
+  orderType,
 }: GetCreditQuoteParams): Promise<ApiResponse<CreditQuoteData>> => {
   const formData: LooseFormData = new FormData();
   formData.append("installment_plan_id", installmentPlanId);
   formData.append("amount", amount);
+  if (orderType) formData.append("order_type", orderType);
   if (productIds?.length) formData.append("product_ids", productIds.join(","));
   const response = await api.post<ApiResponse<CreditQuoteData>>(apiEndPoints.creditQuote, formData, { headers: moduleHeader() });
   return response.data;

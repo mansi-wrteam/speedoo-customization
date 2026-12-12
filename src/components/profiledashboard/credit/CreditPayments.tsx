@@ -77,7 +77,7 @@ const CreditPayments = ({ limit }: CreditPaymentsProps) => {
         <div key={payment.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium text-[var(--foreground-primary)]">
-              {t(payment.method === "cash" ? "credit_method_cash" : "credit_method_wallet")}
+              {t(`credit_method_${payment.method}`)}
               {payment.receipt_no ? ` · ${payment.receipt_no}` : ""}
             </div>
             <div className="text-xs text-[var(--foreground-secondary)]">

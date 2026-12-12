@@ -82,6 +82,7 @@ import ModuleButton from "../module-button/ModuleButton";
 import ModuleIcon from "../module-button/ModuleIcon";
 import { getModulePrimary } from "@/utils/applyTheme";
 import { setModules, setActiveModule } from "@/redux/slices/moduleSlice";
+import HeaderWalletBadge from "./HeaderWalletBadge";
 import { useModuleHomePrefetch } from "@/utils/homeQueries";
 import { getActiveStore } from "@/redux/storeAccess";
 import GroceryIcon from "../module-button/GroceryIcon";
@@ -578,6 +579,7 @@ const Header = () => {
                     </span>
                   </div>
                 </div>
+                {user?.jwtToken !== "" && <HeaderWalletBadge />}
                 {user?.jwtToken !== "" ? (
                   <div className="flex gap-2 items-center cursor-pointer">
                     <div className="flex ">

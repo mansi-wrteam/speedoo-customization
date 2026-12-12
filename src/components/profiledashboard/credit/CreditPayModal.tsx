@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { t } from "@/utils/translation";
-import { formatCreditDate, installmentRemaining } from "@/utils/credit";
+import { creditDueText, installmentRemaining } from "@/utils/credit";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WalletBalanceModal from "@/components/profiledashboard/wallet/WalletBalanceModal";
 import RedeemCouponModal from "@/components/profiledashboard/coupon/RedeemCouponModal";
@@ -68,8 +68,8 @@ const CreditPayModal = ({ installment, onClose, onReload }: CreditPayModalProps)
           </DialogHeader>
           {installment && (
             <div className="flex flex-col gap-3 p-4">
-              <Line label={t("credit_installment")} value={String(installment.installment_no)} />
-              <Line label={t("credit_due_on")} value={formatCreditDate(installment.due_date)} />
+              <Line label={t("credit_installment")} value={`#${installment.installment_no}`} />
+              {installment.due_date && <Line label={t("credit_due_on")} value={creditDueText(installment, t)} />}
               <Line label={t("credit_amount_due")} value={money(remaining)} />
               <Line label={t("walletBalance")} value={money(balance)} />
               <label className="flex flex-col gap-1">

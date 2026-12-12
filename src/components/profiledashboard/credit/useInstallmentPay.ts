@@ -16,6 +16,7 @@ const RELOAD_CODES = [
   "installment_already_paid",
   "installment_not_found",
   "invalid_installment_amount",
+  "order_not_delivered",
 ];
 
 export interface UseInstallmentPayOptions {

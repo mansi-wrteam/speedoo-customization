@@ -5,21 +5,32 @@ import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { CreditDashboardData, MonthlyInstallment } from "@/types/models";
 import InstallmentCard from "./InstallmentCard";
 
-const Count = ({ label, value, danger }: { label: string; value: number; danger?: boolean }) => (
-  <div className="rounded-xl bg-[var(--surface-subtle)] p-3 text-center">
-    <div className="text-xs text-[var(--foreground-secondary)]">{label}</div>
-    <div className={`text-lg font-semibold ${danger && value > 0 ? "text-red-600" : "text-[var(--foreground-primary)]"}`}>
-      {value}
-    </div>
-  </div>
-);
+const Count = ({ label, value, danger, onClick }: { label: string; value: number; danger?: boolean; onClick?: () => void }) => {
+  const body = (
+    <>
+      <div className="text-xs text-[var(--foreground-secondary)]">{label}</div>
+      <div className={`text-lg font-semibold ${danger && value > 0 ? "text-red-600" : "text-[var(--foreground-primary)]"}`}>
+        {value}
+      </div>
+    </>
+  );
+  const className = "rounded-xl bg-[var(--surface-subtle)] p-3 text-center";
+  return onClick && value > 0 ? (
+    <button type="button" onClick={onClick} className={`${className} w-full`}>
+      {body}
+    </button>
+  ) : (
+    <div className={className}>{body}</div>
+  );
+};
 
 export interface CreditDashboardProps {
   onOpenOrder: (orderId: MonthlyInstallment["order_id"]) => void;
   onSeeAll?: () => void;
+  onSeeOverdue?: () => void;
 }
 
-const CreditDashboard = ({ onOpenOrder, onSeeAll }: CreditDashboardProps) => {
+const CreditDashboard = ({ onOpenOrder, onSeeAll, onSeeOverdue }: CreditDashboardProps) => {
   const [data, setData] = useState<CreditDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -68,9 +79,9 @@ const CreditDashboard = ({ onOpenOrder, onSeeAll }: CreditDashboardProps) => {
     <>
       <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--border-subtle)] p-4 sm:grid-cols-4">
         <Count label={t("credit_active_plans")} value={data.active_plans} />
-        <Count label={t("credit_paid_installments")} value={data.paid_installments} />
-        <Count label={t("credit_unpaid_installments")} value={data.unpaid_installments} />
-        <Count label={t("credit_overdue_installments")} value={data.overdue_installments} danger />
+        <Count label={t("credit_paid")} value={data.paid_installments} />
+        <Count label={t("credit_unpaid")} value={data.unpaid_installments} />
+        <Count label={t("credit_overdue_installments")} value={data.overdue_installments} danger onClick={onSeeOverdue} />
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] p-4">
@@ -78,7 +89,7 @@ const CreditDashboard = ({ onOpenOrder, onSeeAll }: CreditDashboardProps) => {
           <h3 className="text-base font-medium text-[var(--foreground-primary)]">{t("credit_upcoming_installments")}</h3>
           {onSeeAll && (
             <button type="button" onClick={onSeeAll} className="text-sm text-[var(--brand-foreground-default)] underline">
-              {t("see_all")}
+              {t("view_all")}
             </button>
           )}
         </div>

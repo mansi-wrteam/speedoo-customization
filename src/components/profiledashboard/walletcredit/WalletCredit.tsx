@@ -1,21 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import { MdRefresh } from "react-icons/md";
 import { t } from "@/utils/translation";
 import { useLocalizedRouter } from "@/utils/localizedNav";
 import { useAppSelector } from "@/redux/hooks";
-import { blockedReasonKey } from "@/utils/credit";
+import { blockedReasonKey, SHOWN_BLOCKED_REASONS } from "@/utils/credit";
+import { useRefreshUser } from "@/utils/useRefreshUser";
 import * as api from "@/api/apiRoutes";
 import CardSkeleton from "@/components/skeleton/CardSkeleton";
 import type { CreditStatusData } from "@/types/models";
 import CreditApplication from "../credit/CreditApplication";
 import CreditDashboard from "../credit/CreditDashboard";
 import CreditInstallments from "../credit/CreditInstallments";
-import { useMoney } from "../credit/useMoney";
 import WalletCard from "./WalletCard";
 import CreditSummaryCard from "./CreditSummaryCard";
 import WalletCreditHistory from "./WalletCreditHistory";
 
 const WalletCredit = () => {
-  const money = useMoney();
+  const refreshUser = useRefreshUser();
   const { query, replace, push } = useLocalizedRouter();
   const activeModuleId = useAppSelector((state) => state.Module.activeModuleId);
   const orderIdParam = typeof query?.order_id === "string" ? query.order_id : undefined;
@@ -23,6 +25,8 @@ const WalletCredit = () => {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [showInstallments, setShowInstallments] = useState(false);
+  const [installmentsFilter, setInstallmentsFilter] = useState<"upcoming" | "overdue">("upcoming");
+  const hasDataRef = useRef(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const fetchStatus = useCallback(async () => {
@@ -31,13 +35,17 @@ const WalletCredit = () => {
     try {
       const response = await api.getCreditStatus();
       if (response.status == 1) {
+        hasDataRef.current = true;
         setData(response.data);
+      } else if (hasDataRef.current) {
+        toast.error(response.message || t("credit_load_failed"));
       } else {
         setFailed(true);
       }
     } catch (error) {
       console.log("Error", error);
-      setFailed(true);
+      if (hasDataRef.current) toast.error(t("credit_load_failed"));
+      else setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -47,6 +55,7 @@ const WalletCredit = () => {
   useEffect(() => {
     if (lastModuleRef.current !== activeModuleId) {
       lastModuleRef.current = activeModuleId;
+      hasDataRef.current = false;
       setData(null);
       setShowInstallments(false);
       setRefreshKey((key) => key + 1);
@@ -55,23 +64,48 @@ const WalletCredit = () => {
   }, [fetchStatus, activeModuleId]);
 
   useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
     if (orderIdParam) replace(`/credit-order/${encodeURIComponent(orderIdParam)}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderIdParam]);
 
   const openOrder = (orderId: string | number) => push(`/credit-order/${orderId}`);
 
+  const handleRefresh = () => {
+    refreshUser();
+    fetchStatus();
+    setRefreshKey((key) => key + 1);
+  };
+
   const walletOnly = data?.credit_enabled === false;
   const approved = !walletOnly && data?.credit_status === "approved" && !!data?.account;
-  const blockedKey = data ? blockedReasonKey(data.purchase_blocked_reason) : null;
+  const blockedKey =
+    data && SHOWN_BLOCKED_REASONS.includes(data.purchase_blocked_reason ?? "")
+      ? blockedReasonKey(data.purchase_blocked_reason)
+      : null;
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-xl font-medium leading-7 text-[var(--foreground-primary)]">
-          {walletOnly ? t("wallet") : t("wallet_and_credit")}
-        </h2>
-        {!walletOnly && <p className="text-sm text-[var(--foreground-secondary)]">{t("wallet_and_credit_desc")}</p>}
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-medium leading-7 text-[var(--foreground-primary)]">
+            {walletOnly ? t("wallet") : t("wallet_and_credit")}
+          </h2>
+          {!walletOnly && <p className="text-sm text-[var(--foreground-secondary)]">{t("wallet_and_credit_desc")}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={loading}
+          aria-label={t("credit_refresh")}
+          title={t("credit_refresh")}
+          className="rounded-full p-2 text-[var(--foreground-secondary)] hover:bg-[var(--surface-subtle)] disabled:opacity-50"
+        >
+          <MdRefresh size={22} className={loading ? "animate-spin" : ""} />
+        </button>
       </div>
 
       <div className={`grid grid-cols-1 gap-4 ${approved ? "sm:grid-cols-2" : ""}`}>
@@ -83,11 +117,6 @@ const WalletCredit = () => {
         ) : null}
       </div>
 
-      {data?.has_overdue && approved && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {t("credit_overdue_amount")}: {money(data.overdue_amount)}
-        </div>
-      )}
       {approved && blockedKey && !walletOnly && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{t(blockedKey)}</div>}
 
       {!loading && !walletOnly && (failed || !data) && (
@@ -104,7 +133,7 @@ const WalletCredit = () => {
           <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 text-base font-medium text-[var(--foreground-primary)]">
             {t("credit")}
           </div>
-          <CreditApplication data={data} onRefresh={fetchStatus} />
+          <CreditApplication data={data} />
         </div>
       )}
 
@@ -120,7 +149,7 @@ const WalletCredit = () => {
               {t("back")}
             </button>
           </div>
-          <CreditInstallments key={refreshKey} onOpenOrder={openOrder} />
+          <CreditInstallments key={`${refreshKey}-${installmentsFilter}`} onOpenOrder={openOrder} initialFilter={installmentsFilter} />
         </div>
       )}
 
@@ -128,7 +157,14 @@ const WalletCredit = () => {
         <CreditDashboard
           key={`dash-${refreshKey}`}
           onOpenOrder={openOrder}
-          onSeeAll={() => setShowInstallments(true)}
+          onSeeAll={() => {
+            setInstallmentsFilter("upcoming");
+            setShowInstallments(true);
+          }}
+          onSeeOverdue={() => {
+            setInstallmentsFilter("overdue");
+            setShowInstallments(true);
+          }}
         />
       )}
 
